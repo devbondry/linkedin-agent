@@ -1,4 +1,4 @@
-# LinkedIn Agent 1.0
+# LinkedIn Agent 1.0.1
 
 [Русский](README.md)
 
@@ -14,7 +14,17 @@ A personal, multi-profile Agent Skill for professional LinkedIn workflows in Cod
 
 LinkedIn prohibits unauthorized software and AI automation of its website. Follow the platform's permissions and policies. Installation does not start outbound actions. [LinkedIn policy](https://www.linkedin.com/help/linkedin/answer/a1341387/prohibited-software-and-extensions).
 
-## Install
+## Install with one AI prompt
+
+Paste this into Codex, Claude Code, Antigravity, or Gemini CLI in a local session:
+
+> Install LinkedIn Agent for me from https://github.com/devbondry/linkedin-agent. Follow https://github.com/devbondry/linkedin-agent/blob/main/INSTALL.md and complete the installation yourself with your available local tools. Then set up my professional profile in approval mode and prepare one draft without sending anything.
+
+The installing AI downloads the release, selects the Python interpreter, runs setup and registers the skill. Approve access prompts when required. For Gemini Desktop without a local shell, use the [Gemini starter bundle](https://github.com/devbondry/linkedin-agent/releases/download/v1.0.1/linkedin-agent-gemini-starter.zip), extract it, import the `linkedin-agent` folder through Skills → Create → Upload, and attach its sibling `linkedin-agent-data` folder to a task. No terminal is needed. If your AI can operate the import UI and local files, it can perform those steps for you.
+
+See [INSTALL.md](INSTALL.md) for the installing AI's procedure.
+
+## Manual installation
 
 You need Python 3.11+ and your preferred AI client. For Playwright MCP, use Node.js 20+ and the official Playwright Extension. Installation was tested on macOS; Windows support is experimental (use `py -3` instead of `python3`, and install `tzdata` if needed).
 
@@ -27,6 +37,8 @@ python3 linkedin-agent/scripts/setup.py
 ```
 
 Alternatively, download the source archive from [Releases](https://github.com/devbondry/linkedin-agent/releases) and run the same setup command inside it. The installer provisions project-local skill discovery and a blank `personal` profile. A fresh installation can select a template with `--template it --profile-id it` or `--template medical --profile-id medical`.
+
+Use `setup.py --personal all` to register the skill in the local user-level paths across supported clients. Choose `--personal shared` for Codex, Antigravity and Gemini CLI, or `--personal claude` for Claude Code. A local installation pointer keeps the same project and memory accessible from other workspaces.
 
 Open the project in your AI client and prompt it:
 

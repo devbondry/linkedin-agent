@@ -2,6 +2,7 @@
 """Exercise clean installation and local state without any LinkedIn or browser calls."""
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -49,10 +50,14 @@ def main():
                         ignore=shutil.ignore_patterns("__pycache__"))
         setup = project / "linkedin-agent/scripts/setup.py"
         state_script = project / "linkedin-agent/scripts/state.py"
+        fake_home = Path(temporary) / "home"
+        fake_home.mkdir()
+        env = {**os.environ, "HOME": str(fake_home), "USERPROFILE": str(fake_home)}
+        env.pop("LINKEDIN_AGENT_HOME", None)
 
-        def run(script, *args, data=None, success=True):
+        def run(script, *args, data=None, success=True, cwd=project):
             process = subprocess.run(
-                [sys.executable, str(script), *args], cwd=project,
+                [sys.executable, str(script), *args], cwd=cwd, env=env,
                 input=json.dumps(data) if data is not None else None,
                 text=True, capture_output=True,
             )
@@ -133,9 +138,40 @@ def main():
             assert archive.testzip() is None
             assert "SKILL.md" in archive.namelist() and "scripts/state.py" in archive.namelist()
             assert not any("linkedin-agent-data" in path for path in archive.namelist())
+            assert "local-installation.json" not in archive.namelist()
+        with ZipFile(project / "linkedin-agent-gemini-starter.zip") as archive:
+            assert archive.testzip() is None
+            assert "linkedin-agent/SKILL.md" in archive.namelist()
+            assert "linkedin-agent-data/profiles.json" in archive.namelist()
+            starter_config = json.loads(archive.read("linkedin-agent-data/profiles/personal/config.json"))
+            assert starter_config["execution_mode"] == "approval"
+            assert not starter_config["account"]["confirmed"]
+            assert starter_config["account"]["profile_url"] == ""
+            assert all(b"Example Contact" not in archive.read(path) for path in archive.namelist())
+            assert not any("local-installation.json" in path for path in archive.namelist())
+
+        run(setup, "--personal", "all")
+        unrelated = Path(temporary) / "unrelated"
+        unrelated.mkdir()
+        for folder in (".agents", ".claude"):
+            personal = fake_home / folder / "skills/linkedin-agent"
+            assert (personal / "SKILL.md").is_file()
+            assert (personal / "local-installation.json").is_file()
+            listing = json.loads(run(personal / "scripts/state.py", "profiles", cwd=unrelated))
+            assert listing["active_profile"] == "medical"
+        portable_copy = unrelated / "copied-skill"
+        shutil.copytree(project / "linkedin-agent", portable_copy, ignore=shutil.ignore_patterns("__pycache__"))
+        copied_state = portable_copy / "scripts/state.py"
+        listing = json.loads(run(copied_state, "profiles", cwd=unrelated))
+        assert listing["active_profile"] == "medical"
+        run(copied_state, "create-profile", "third", "--template", "general", cwd=unrelated)
+        assert len(state("profiles")["profiles"]) == 3
+        assert not (unrelated / "linkedin-agent-data").exists()
+        run(setup, "--personal", "all")
+        assert config.read_bytes() == before
         run(state_script, "--profile", "it", "report", "--save")
         assert list((data_dir / "profiles/it/reports").glob("*.md"))
-        print("PASS: clean install, profile onboarding, separate memory, approval, automation, journal, duplicate protection, reinstallation, Gemini archive and reports.")
+        print("PASS: clean install, personal registration, portable memory pointer, profile onboarding, separate memory, approval, automation, journal, duplicate protection, reinstallation, Gemini bundles and reports.")
 
 
 if __name__ == "__main__":

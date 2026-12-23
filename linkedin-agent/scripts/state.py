@@ -129,7 +129,16 @@ def locate_data_dir(path):
     environment = os.environ.get("LINKEDIN_AGENT_HOME")
     if environment:
         return Path(environment).expanduser().resolve()
-    for parent in (Path(__file__).resolve().parents[2], Path.cwd(), *Path.cwd().parents):
+    project_data = Path(__file__).resolve().parents[2] / "linkedin-agent-data"
+    if (project_data / "profiles.json").is_file() or (project_data / "config.json").is_file():
+        return project_data
+    installation = Path(__file__).resolve().parents[1] / "local-installation.json"
+    if installation.is_file():
+        data_dir = Path(json.loads(installation.read_text(encoding="utf-8"))["data_dir"]).expanduser().resolve()
+        if not (data_dir / "profiles.json").is_file():
+            raise ValueError(f"Локальная память установленного Skill не найдена: {data_dir}. Проверьте путь проекта.")
+        return data_dir
+    for parent in (Path.cwd(), *Path.cwd().parents):
         candidate = parent / "linkedin-agent-data"
         if (candidate / "profiles.json").is_file() or (candidate / "config.json").is_file():
             return candidate
@@ -1029,8 +1038,11 @@ def main():
     report.add_argument("--save", action="store_true")
     args = parser.parse_args()
     if args.command == "create-profile":
-        root = Path(args.data_dir or os.environ.get("LINKEDIN_AGENT_HOME") or
-                    Path(__file__).resolve().parents[2] / "linkedin-agent-data").expanduser().resolve()
+        installation = Path(__file__).resolve().parents[1] / "local-installation.json"
+        if args.data_dir or os.environ.get("LINKEDIN_AGENT_HOME") or installation.is_file():
+            root = locate_data_dir(args.data_dir)
+        else:
+            root = Path(__file__).resolve().parents[2] / "linkedin-agent-data"
         print(json.dumps(create_profile(root, args.identifier, args.template, args.name), ensure_ascii=False, indent=2))
         return
     root = locate_data_dir(args.data_dir)
