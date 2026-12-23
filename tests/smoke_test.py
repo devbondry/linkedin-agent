@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Exercise clean installation and local state without any LinkedIn or browser calls."""
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from zipfile import ZipFile
+
+if sys.version_info < (3, 11):
+    sys.exit("Use Python 3.11 or newer to run this test.")
+
+
+SOURCE = Path(__file__).resolve().parents[1]
+ACCOUNT = "https://www.linkedin.com/in/example-owner/"
+CONTACT = {
+    "url": "https://www.linkedin.com/in/example-contact/",
+    "name": "Example Contact",
+    "role": "Software Engineer",
+    "organization": "Example Organization",
+    "language": "en",
+    "source_url": "https://www.linkedin.com/in/example-contact/",
+    "source_evidence": "Synthetic local fixture",
+    "reason": "Professional relevance for test",
+    "connection_state": "not_connected",
+    "note": "Hi Example, I am testing a professional networking workflow.",
+    "status": "draft",
+}
+POST = {
+    "url": "https://www.linkedin.com/feed/update/urn:li:activity:123/",
+    "author": "Example Author",
+    "visibility": "public",
+    "category": "opinion",
+    "topic": "Software engineering",
+    "source_evidence": "Synthetic local fixture",
+    "decision_reason": "Test relevance",
+    "languages": ["en", "ru"],
+    "drafts": {"en": "Example professional comment.", "ru": "Пример профессионального комментария."},
+    "status": "draft",
+}
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="linkedin-agent-smoke-") as temporary:
+        project = Path(temporary) / "project"
+        shutil.copytree(SOURCE / "linkedin-agent", project / "linkedin-agent",
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        setup = project / "linkedin-agent/scripts/setup.py"
+        state_script = project / "linkedin-agent/scripts/state.py"
+
+        def run(script, *args, data=None, success=True):
+            process = subprocess.run(
+                [sys.executable, str(script), *args], cwd=project,
+                input=json.dumps(data) if data is not None else None,
+                text=True, capture_output=True,
+            )
+            assert (process.returncode == 0) == success, (
+                args, process.returncode, process.stdout, process.stderr
+            )
+            return process.stdout
+
+        def state(*args, data=None, success=True):
+            output = run(state_script, *args, data=data, success=success)
+            if success:
+                return json.loads(output)
+            return None
+
+        data_dir = project / "linkedin-agent-data"
+        run(setup, "--template", "it", "--profile-id", "it")
+        assert state("profiles")["active_profile"] == "it"
+        assert not state("--profile", "it", "status")["account_confirmed"]
+        state("--profile", "it", "configure-profile", "--file", "-", data={
+            "account": {"name": "Example Tester", "profile_url": ACCOUNT, "confirmed": True},
+            "repost_languages": ["en", "ru"],
+            "outreach_languages": ["en"],
+        })
+        state("--profile", "it", "record", "contact", "--file", "-", data=CONTACT)
+        state("--profile", "it", "record", "post", "--file", "-", data=POST)
+        assert all(not action["browser_ready"] for action in state("--profile", "it", "plan-actions")["actions"])
+
+        state("--profile", "it", "mark", "contact", "--url", CONTACT["url"],
+              "--status", "approved", "--evidence", "Synthetic approval")
+        reservation = state("--profile", "it", "begin-action", "contact", "--url", CONTACT["url"],
+                            "--account-url", ACCOUNT, "--transport", "native", "--expect-mode", "approval",
+                            "--evidence", "Synthetic local action")
+        assert reservation["text"] == CONTACT["note"]
+        checked = state("--profile", "it", "check-action", "contact", "--url", CONTACT["url"],
+                        "--reservation-id", reservation["reservation_id"], "--account-url", ACCOUNT,
+                        "--expect-mode", "approval")
+        assert checked["result"] == "ready"
+        state("--profile", "it", "finish-action", "contact", "--url", CONTACT["url"],
+              "--reservation-id", reservation["reservation_id"], "--outcome", "sent",
+              "--evidence", "Synthetic result")
+        state("--profile", "it", "begin-action", "contact", "--url", CONTACT["url"],
+              "--account-url", ACCOUNT, "--transport", "native", "--expect-mode", "approval",
+              "--evidence", "Duplicate test", success=False)
+
+        state("--profile", "it", "set-mode", "automation")
+        assert state("--profile", "it", "plan-actions")["actions"][0]["browser_ready"]
+        reservation = state("--profile", "it", "begin-action", "post", "--url", POST["url"],
+                            "--account-url", ACCOUNT, "--transport", "playwright", "--expect-mode", "automation",
+                            "--evidence", "Synthetic local action")
+        assert all(text in reservation["text"] for text in POST["drafts"].values())
+        checked = state("--profile", "it", "check-action", "post", "--url", POST["url"],
+                        "--reservation-id", reservation["reservation_id"], "--account-url", ACCOUNT,
+                        "--expect-mode", "automation")
+        assert checked["result"] == "ready"
+        state("--profile", "it", "finish-action", "post", "--url", POST["url"],
+              "--reservation-id", reservation["reservation_id"], "--outcome", "published",
+              "--result-url", "https://www.linkedin.com/feed/update/urn:li:activity:456/",
+              "--evidence", "Synthetic result")
+        state("--profile", "it", "configure-profile", "--file", "-", data={
+            "account": {"profile_url": "https://www.linkedin.com/in/other-owner/"}
+        }, success=False)
+
+        state("create-profile", "medical", "--template", "medical")
+        state("use-profile", "medical")
+        medical = state("--profile", "medical", "status")
+        assert medical["posts"] == {} and medical["contacts"] == {}
+        assert medical["execution_mode"] == "approval"
+        it = state("--profile", "it", "status")
+        assert it["confirmed_publications_today"] == 1 and it["confirmed_invitations_today"] == 1
+
+        config = data_dir / "profiles/it/config.json"
+        before = config.read_bytes()
+        run(setup)
+        assert config.read_bytes() == before and len(state("profiles")["profiles"]) == 2
+        for folder in (".agents", ".claude"):
+            assert (project / folder / "skills/linkedin-agent/SKILL.md").is_file()
+        with ZipFile(project / "linkedin-agent-gemini.zip") as archive:
+            assert archive.testzip() is None
+            assert "SKILL.md" in archive.namelist() and "scripts/state.py" in archive.namelist()
+            assert not any("linkedin-agent-data" in path for path in archive.namelist())
+        run(state_script, "--profile", "it", "report", "--save")
+        assert list((data_dir / "profiles/it/reports").glob("*.md"))
+        print("PASS: clean install, profile onboarding, separate memory, approval, automation, journal, duplicate protection, reinstallation, Gemini archive and reports.")
+
+
+if __name__ == "__main__":
+    main()

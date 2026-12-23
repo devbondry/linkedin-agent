@@ -1,0 +1,22 @@
+# Each tester's local state, credentials and generated configuration
+/linkedin-agent-data/
+/.agents/
+/.claude/
+/.codex/
+/.gemini/
+/.mcp.json
+/.playwright-mcp/
+/linkedin-agent-gemini.zip
+.env
+.env.*
+*.pem
+*.key
+*.cookies
+cookies.json
+storage-state.json
+storage_state.json
+profile-settings*.json
+*.local.json
+__pycache__/
+*.py[cod]
+.DS_Store
