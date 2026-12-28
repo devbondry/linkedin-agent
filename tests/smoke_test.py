@@ -74,6 +74,10 @@ def main():
 
         data_dir = project / "linkedin-agent-data"
         run(setup, "--template", "it", "--profile-id", "it")
+        update_script = project / "linkedin-agent/scripts/updates.py"
+        assert json.loads(run(update_script, "off"))["enabled"] is False
+        assert json.loads(run(update_script, "check"))["status"] == "disabled"
+        assert json.loads(run(update_script, "on"))["enabled"] is True
         assert state("profiles")["active_profile"] == "it"
         assert not state("--profile", "it", "status")["account_confirmed"]
         state("--profile", "it", "configure-profile", "--file", "-", data={
@@ -137,6 +141,7 @@ def main():
         with ZipFile(project / "linkedin-agent-gemini.zip") as archive:
             assert archive.testzip() is None
             assert "SKILL.md" in archive.namelist() and "scripts/state.py" in archive.namelist()
+            assert "scripts/updates.py" in archive.namelist() and "references/updates.md" in archive.namelist()
             assert not any("linkedin-agent-data" in path for path in archive.namelist())
             assert "local-installation.json" not in archive.namelist()
         with ZipFile(project / "linkedin-agent-gemini-starter.zip") as archive:

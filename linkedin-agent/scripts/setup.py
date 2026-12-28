@@ -17,6 +17,7 @@ if sys.version_info < (3, 11):
 import tomllib
 
 from state import PROFILE_TEMPLATES, create_profile
+from updates import installed_version
 
 
 SKILL_NAME = "linkedin-agent"
@@ -57,7 +58,8 @@ def atomic_write(path, text):
 
 def skill_files():
     return [SKILL / "SKILL.md", *sorted((SKILL / "references").glob("*.md")),
-            SKILL / "scripts" / "state.py", SKILL / "scripts" / "linkedin_api.py"]
+            SKILL / "scripts" / "state.py", SKILL / "scripts" / "linkedin_api.py",
+            SKILL / "scripts" / "updates.py"]
 
 
 def file_hash(path):
@@ -197,6 +199,7 @@ def pack_gemini_starter():
 
 
 def check():
+    print(f"LinkedIn Agent: {installed_version(SKILL)}")
     for path in SKILL_LINKS:
         installed = path.resolve() == SKILL or (path / COPY_MANIFEST).is_file()
         print(f"{path.relative_to(ROOT)}: {'installed' if installed else 'missing'}")
@@ -232,6 +235,7 @@ def main():
     parser.add_argument("--pack-only", action="store_true", help="Подготовить только ZIP для Gemini Desktop")
     parser.add_argument("--antigravity-personal", action="store_true", help="Добавить Skill в персональные навыки Antigravity")
     parser.add_argument("--check", action="store_true", help="Проверить проектные пути без изменений")
+    parser.add_argument("--refresh", action="store_true", help="Обновить архивы и установленные копии Skill без изменения профилей")
     args = parser.parse_args()
     if args.chrome_profile and not args.playwright:
         parser.error("--chrome-profile requires --playwright")
@@ -242,6 +246,15 @@ def main():
     print(f"{ARCHIVE.name}: {pack_gemini()}")
     print(f"{STARTER_ARCHIVE.name}: {pack_gemini_starter()}")
     if args.pack_only:
+        return
+    if args.refresh:
+        for path in (*SKILL_LINKS, *PERSONAL_SKILLS.values()):
+            if not path.is_symlink() and (path / COPY_MANIFEST).is_file():
+                pointer = path / LOCAL_INSTALLATION.name
+                if path in PERSONAL_SKILLS.values() and (not pointer.is_file() or
+                        Path(json.loads(pointer.read_text(encoding="utf-8"))["project_dir"]).resolve() != ROOT):
+                    continue
+                print(f"{path}: {link_skill(path)}")
         return
     if not (DATA / "profiles.json").exists():
         create_profile(DATA, args.profile_id, args.template, args.profile_id)

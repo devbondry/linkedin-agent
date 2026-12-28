@@ -14,17 +14,19 @@ These instructions are for an AI client that has been asked by its user to insta
 
 ## 2. Download or update the project
 
-Use a dedicated local folder, for example `~/LinkedIn-Agent` (or an absolute path inside a writable local workspace). Never replace an unrelated existing folder. Prefer the latest tested release, currently `v1.0.1`, from the official repository. If the GitHub release version changes, use the actual published tag rather than inventing a version.
+Use a dedicated local folder, for example `~/LinkedIn-Agent` (or an absolute path inside a writable local workspace). Never replace an unrelated existing folder. Prefer the latest tested release, currently `v1.1.0`, from the official repository. If the GitHub release version changes, use the actual published tag rather than inventing a version.
 
 Example for a fresh installation with Git:
 
 ```bash
-git clone --branch v1.0.1 https://github.com/devbondry/linkedin-agent.git ~/LinkedIn-Agent
+git clone --branch v1.1.0 https://github.com/devbondry/linkedin-agent.git ~/LinkedIn-Agent
 ```
 
-If Git is unavailable, download the source archive from https://github.com/devbondry/linkedin-agent/releases/tag/v1.0.1 and extract it to the chosen folder. If the same project already exists, preserve local data and tracked edits; fetch the released updates and update only when safe. Confirm the downloaded source is from `devbondry/linkedin-agent` and inspect `linkedin-agent/scripts/setup.py` before running it.
+If Git is unavailable, download the source archive from https://github.com/devbondry/linkedin-agent/releases/tag/v1.1.0 and extract it to the chosen folder. If the same project already exists, preserve local data and tracked edits; fetch the released updates and update only when safe. Confirm the downloaded source is from `devbondry/linkedin-agent` and inspect `linkedin-agent/scripts/setup.py` before running it.
 
 ## 3. Run setup with the client's tools
+
+For an existing installation, upgrade in place. If `scripts/updates.py` is present, use its `check` command and install the explicitly approved version with `install X.Y.Z`. For 1.0.x, which predates automatic checks, use the official repository and the exact published tag. Preserve the existing `linkedin-agent-data` directory, `local-installation.json`, project configuration and skill links. In a clean Git checkout, fetch the tag and fast-forward only. In an extracted source archive, use the new release's source archive in a separate staging directory. Verify its `VERSION`, preserve any local edits and replace only the packaged Skill files, including `scripts/setup.py`, along with the root `VERSION`. Run the updated `setup.py --refresh` to refresh installed copies and archives. Verify `setup.py --check` and `state.py profiles` before resuming. If the user already has a profile, resume with that profile and mode. For an imported Gemini Desktop skill, use the skill-only ZIP in step 5.
 
 Verify Python 3.11 or newer. Detect the correct executable (`python3.11`, `python3.12`, `python3`, or `py -3` on Windows). If Python is missing, use a supported installation method from an official source when authorized; handle any OS permissions. On Windows, install `tzdata` using the selected Python only if timezone data is unavailable. The default installation needs no Node.js.
 
@@ -63,11 +65,11 @@ Use the same personal argument chosen in step 3, or omit it for a workspace-only
 
 ## 5. Gemini Desktop / Gemini Apps without local shell access
 
-Use the [Gemini starter bundle](https://github.com/devbondry/linkedin-agent/releases/download/v1.0.1/linkedin-agent-gemini-starter.zip). It contains a Skill folder and a brand-new local memory folder. No owner information is bundled.
+Use the [Gemini starter bundle](https://github.com/devbondry/linkedin-agent/releases/download/v1.1.0/linkedin-agent-gemini-starter.zip). It contains a Skill folder and a brand-new local memory folder. No owner information is bundled.
 
 If you can operate the local files and skill import UI under the user's permissions, download, extract and import the `linkedin-agent` folder. Attach the sibling `linkedin-agent-data` folder to a local task. If the active Gemini session cannot perform these actions, give the user the direct bundle link and ask them to import the skill folder using Skills → Create → Upload, and attach the sibling data folder to the task. This path requires no terminal or Python. Gemini availability, including ability to run scripts or operate a real browser, depends on the client and task mode.
 
-If the user already has a profile memory, import only the [skill update ZIP](https://github.com/devbondry/linkedin-agent/releases/download/v1.0.1/linkedin-agent-gemini.zip) and keep their current data folder.
+If the user already has a profile memory, import only the [skill update ZIP](https://github.com/devbondry/linkedin-agent/releases/download/v1.1.0/linkedin-agent-gemini.zip) and keep their current data folder.
 
 Once the skill and data are available, begin onboarding. Confirm the owner's actual profile before permitted external actions and keep first-run mode `approval`. If file writing or browser execution is unavailable, prepare draft text and explain the actual limitations. [Official Gemini import guide](https://support.google.com/gemini/answer/18977944).
 
