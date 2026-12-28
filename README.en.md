@@ -1,4 +1,4 @@
-# LinkedIn Agent 1.1.0
+# LinkedIn Agent 1.2.0
 
 [Русский](README.md)
 
@@ -20,7 +20,7 @@ Paste this into Codex, Claude Code, Antigravity, or Gemini CLI in a local sessio
 
 > Install LinkedIn Agent for me from https://github.com/devbondry/linkedin-agent. Follow https://github.com/devbondry/linkedin-agent/blob/main/INSTALL.md and complete the installation yourself with your available local tools. Then set up my professional profile in approval mode and prepare one draft without sending anything.
 
-The installing AI downloads the release, selects the Python interpreter, runs setup and registers the skill. Approve access prompts when required. For Gemini Desktop without a local shell, use the [Gemini starter bundle](https://github.com/devbondry/linkedin-agent/releases/download/v1.1.0/linkedin-agent-gemini-starter.zip), extract it, import the `linkedin-agent` folder through Skills → Create → Upload, and attach its sibling `linkedin-agent-data` folder to a task. No terminal is needed. If your AI can operate the import UI and local files, it can perform those steps for you.
+The installing AI downloads the release, selects the Python interpreter, runs setup and registers the skill. Approve access prompts when required. For Gemini Desktop without a local shell, use the [Gemini starter bundle](https://github.com/devbondry/linkedin-agent/releases/download/v1.2.0/linkedin-agent-gemini-starter.zip), extract it, import the `linkedin-agent` folder through Skills → Create → Upload, and attach its sibling `linkedin-agent-data` folder to a task. No terminal is needed. If your AI can operate the import UI and local files, it can perform those steps for you.
 
 See [INSTALL.md](INSTALL.md) for the installing AI's procedure.
 
@@ -66,9 +66,17 @@ python3 linkedin-agent/scripts/setup.py --playwright --chrome-profile "Profile 1
 
 Restart your AI client and approve the connection in Chrome. The extension's permission technically covers signed-in sessions in the selected browser profile, so use a dedicated profile. The installer pins the tested package `@playwright/mcp@0.0.88`. [Official MCP](https://github.com/microsoft/playwright-mcp) · [Extension documentation](https://github.com/microsoft/playwright/blob/main/packages/extension/README.md).
 
+## Invitation diagnostics
+
+In the same chat where the invitations stopped, ask your AI:
+
+> Run LinkedIn Agent invitation diagnostics. Check my connection and explain why the invitations were not sent. Give me a privacy-safe report.
+
+The agent checks the current client's tools, local invitation queue, API configuration and available chat history. The report distinguishes confirmed results from unknown outcomes. Diagnostics run in read-only mode in both approval and automation. [Diagnostic commands](linkedin-agent/references/diagnostics.md)
+
 ## Local profiles and state
 
-At the start of a new task, the skill checks [GitHub releases](https://github.com/devbondry/linkedin-agent/releases), including tester previews. You can accept the specific update or continue with your current version. Offline sessions continue normally. Say “Turn off update checks” or “Turn on update checks” to change the setting for this installation. For existing 1.0.x installs, ask your AI to upgrade using [INSTALL.md](INSTALL.md) once. In Gemini Desktop, import the [skill-only archive](https://github.com/devbondry/linkedin-agent/releases/download/v1.1.0/linkedin-agent-gemini.zip) and keep the existing memory folder. [Changelog](CHANGELOG.md) · [Update settings](linkedin-agent/references/updates.md)
+At the start of a new task, the skill checks [GitHub releases](https://github.com/devbondry/linkedin-agent/releases), including tester previews. You can accept the specific update or continue with your current version. Offline sessions continue normally. Say “Turn off update checks” or “Turn on update checks” to change the setting for this installation. For existing 1.0.x installs, ask your AI to upgrade using [INSTALL.md](INSTALL.md) once. In Gemini Desktop, import the [skill-only archive](https://github.com/devbondry/linkedin-agent/releases/download/v1.2.0/linkedin-agent-gemini.zip) and keep the existing memory folder. [Changelog](CHANGELOG.md) · [Update settings](linkedin-agent/references/updates.md)
 
 ```bash
 python3 linkedin-agent/scripts/state.py profiles

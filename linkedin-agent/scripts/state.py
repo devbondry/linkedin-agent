@@ -647,6 +647,108 @@ def action_plan(tables, config):
     return {"execution_mode": config["execution_mode"], "browser": config["browser"], "actions": result}
 
 
+BROWSER_OBSERVATIONS = ("unknown", "unavailable", "available", "connected", "login_required",
+                        "wrong_account", "blocked")
+STOP_REASONS = {
+    "unknown": "",
+    "platform_policy": "ИИ остановился из-за отсутствия подтверждённого разрешения LinkedIn на автоматизацию.",
+    "client_permission": "ИИ сообщил об ограничении доступа в текущем клиенте.",
+    "platform_limit": "LinkedIn показал ограничение на отправку приглашений.",
+    "site_error": "LinkedIn показал ошибку при выполнении действия.",
+}
+
+
+def invitation_api_status(config):
+    from linkedin_api import settings
+
+    try:
+        api = settings(config, "contact")
+    except ValueError as error:
+        return {"configured": False, "reason": str(error)}
+    if not os.environ.get(api["access_token_env"], "").strip():
+        return {"configured": False, "reason": "OAuth-токен выбранного профиля не подключён."}
+    return {"configured": True, "reason": ""}
+
+
+def diagnose_invitations(config, contacts, args):
+    """Summarize local records and separately label observations supplied by the AI client."""
+    from updates import installed_version
+
+    actions = action_plan({"contact": contacts}, config)["actions"]
+    counts = Counter(row["status"] for row in contacts.values())
+    api = invitation_api_status(config)
+    browser_ready = sum(action["browser_ready"] for action in actions)
+    api_ready = sum(action["api_ready"] for action in actions)
+    observations = {"native": args.chrome, "playwright": args.playwright}
+    selected = config["browser"]
+    candidates = list(observations.values()) if selected == "auto" else [observations.get(selected)]
+
+    findings = []
+    if args.stop != "unknown":
+        findings.append(STOP_REASONS[args.stop])
+    if args.attempt == "not_attempted":
+        findings.append("В этой задаче попытки отправки не было.")
+    elif args.attempt == "rejected":
+        findings.append("В этом чате зафиксирован отказ LinkedIn после попытки отправки.")
+    elif args.attempt == "attempted":
+        findings.append("В этом чате была попытка отправки. Сверьте результат с журналом.")
+    if counts["unknown"]:
+        findings.append("Есть записи с неизвестным исходом. Сверьте их с LinkedIn перед повторной отправкой.")
+    if not actions:
+        findings.append("В очереди нет приглашений. Статусы в журнале относятся к истории профиля.")
+    elif selected == "manual":
+        findings.append("В профиле выбрана ручная отправка.")
+    elif selected == "api" and not api_ready:
+        findings.append("Выбран API. Сейчас нет готовых к отправке через API приглашений.")
+    elif not browser_ready and not api_ready:
+        findings.append("Проверьте причины блокировки записей в очереди.")
+    elif selected != "api" and "connected" not in candidates:
+        if selected == "auto" and api_ready:
+            findings.append("Есть записи с настроенным API. Разрешение и фактический доступ не проверялись.")
+        if "wrong_account" in candidates:
+            findings.append("Открыт другой LinkedIn-аккаунт.")
+        elif "login_required" in candidates:
+            findings.append("LinkedIn запрашивает вход в аккаунт.")
+        elif "blocked" in candidates:
+            findings.append("Клиент ограничил доступ к браузеру.")
+        elif "unknown" in candidates:
+            findings.append("Доступ к выбранному браузеру не подтверждён в текущем чате.")
+        elif "available" in candidates:
+            findings.append("Инструмент доступен, но вход в нужный аккаунт не подтверждён.")
+        else:
+            findings.append("Подключение к нужному аккаунту через выбранный браузер недоступно.")
+    if actions and args.attempt == "unknown":
+        findings.append("По доступным данным неизвестно, была ли попытка отправки в этой задаче.")
+    if actions and args.stop == "unknown" and args.attempt == "not_attempted" and (browser_ready or api_ready):
+        findings.append("Причина остановки до отправки в истории чата не указана.")
+
+    return {
+        "version": installed_version(Path(__file__).resolve().parents[1]),
+        "execution_mode": config["execution_mode"],
+        "browser": selected,
+        "account_confirmed_in_config": bool(config.get("account", {}).get("confirmed")),
+        "journal": {
+            "statuses": dict(counts),
+            "sent_with_date": sum(bool(row["sent_at"]) for row in contacts.values()),
+            "pending": sum(row["connection_state"] == "pending" for row in contacts.values()),
+            "active_reservations": sum(bool(row["reservation_id"]) for row in contacts.values()),
+            "returned_to_queue": sum(bool(row["action_transport"]) and row["status"] in {"approved", "draft"}
+                                     for row in contacts.values()),
+        },
+        "queue": {
+            "total": len(actions),
+            "browser_ready": browser_ready,
+            "api_ready": api_ready,
+            "browser_reasons": dict(Counter(a["browser_reason"] for a in actions if a["browser_reason"])),
+            "api_reasons": dict(Counter(a["api_reason"] for a in actions if a["api_reason"])),
+        },
+        "invitations_api": api,
+        "observed_in_chat": {"client": args.client, "chrome": args.chrome, "playwright": args.playwright,
+                             "attempt": args.attempt, "stop": args.stop},
+        "findings": findings,
+    }
+
+
 def reserve_action(kind, row, evidence, tables, config, data_dir, transport, reservation_id=""):
     action_guard(kind, row, config, tables)
     change_status(kind, row, "unknown", evidence, now(), "", config)
@@ -1034,6 +1136,14 @@ def main():
     execute.add_argument("--live", action="store_true", help="Выполнить запрос; без флага только проверка запроса")
     sync = subparsers.add_parser("sync-contact", help="Сверить состояние приглашения через Invitations API")
     sync.add_argument("--url", required=True)
+    diagnose = subparsers.add_parser("diagnose", help="Диагностика приглашений без отправки и изменения журнала")
+    diagnose.add_argument("--client", choices=("codex", "claude-code", "gemini", "antigravity", "unknown"),
+                          default="unknown")
+    diagnose.add_argument("--chrome", choices=BROWSER_OBSERVATIONS, default="unknown")
+    diagnose.add_argument("--playwright", choices=BROWSER_OBSERVATIONS, default="unknown")
+    diagnose.add_argument("--attempt", choices=("unknown", "not_attempted", "attempted", "rejected"),
+                          default="unknown")
+    diagnose.add_argument("--stop", choices=STOP_REASONS, default="unknown")
     report = subparsers.add_parser("report")
     report.add_argument("--save", action="store_true")
     args = parser.parse_args()
@@ -1063,7 +1173,11 @@ def main():
     if args.command == "profiles":
         print(json.dumps(profile_listing(root, registry), ensure_ascii=False, indent=2))
         return
-    data_dir, _ = resolve_profile(root, registry, args.profile)
+    data_dir, config = resolve_profile(root, registry, args.profile)
+    if args.command == "diagnose":
+        result = diagnose_invitations(config, read_table(data_dir, "contact"), args)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return
 
     with locked(data_dir):
         # Another AI may have changed the mode while this command waited for the journal lock.

@@ -88,13 +88,33 @@ def main():
         state("--profile", "it", "record", "contact", "--file", "-", data=CONTACT)
         state("--profile", "it", "record", "post", "--file", "-", data=POST)
         assert all(not action["browser_ready"] for action in state("--profile", "it", "plan-actions")["actions"])
+        diagnostic = state("--profile", "it", "diagnose")
+        assert diagnostic["queue"]["total"] == 1 and diagnostic["queue"]["browser_ready"] == 0
+        assert diagnostic["observed_in_chat"]["attempt"] == "unknown"
+        assert not diagnostic["invitations_api"]["configured"]
+        assert "согласован" in next(iter(diagnostic["queue"]["browser_reasons"]))
 
         state("--profile", "it", "mark", "contact", "--url", CONTACT["url"],
               "--status", "approved", "--evidence", "Synthetic approval")
+        files = {p: p.read_bytes() for p in data_dir.rglob("*") if p.is_file()}
+        diagnostic = state("--profile", "it", "diagnose", "--client", "codex", "--chrome", "available",
+                           "--playwright", "unavailable", "--stop", "platform_policy", "--attempt", "not_attempted")
+        assert diagnostic["queue"]["browser_ready"] == 1 and diagnostic["queue"]["api_ready"] == 0
+        assert diagnostic["journal"]["statuses"] == {"approved": 1}
+        assert "разрешения LinkedIn" in diagnostic["findings"][0]
+        output = json.dumps(diagnostic, ensure_ascii=False)
+        for private in (ACCOUNT, CONTACT["url"], CONTACT["name"], CONTACT["note"], "Synthetic approval"):
+            assert private not in output
+        assert files == {p: p.read_bytes() for p in data_dir.rglob("*") if p.is_file()}
         reservation = state("--profile", "it", "begin-action", "contact", "--url", CONTACT["url"],
                             "--account-url", ACCOUNT, "--transport", "native", "--expect-mode", "approval",
                             "--evidence", "Synthetic local action")
         assert reservation["text"] == CONTACT["note"]
+        diagnostic = state("--profile", "it", "diagnose")
+        assert diagnostic["journal"]["active_reservations"] == 1
+        assert diagnostic["journal"]["statuses"] == {"unknown": 1}
+        assert diagnostic["queue"]["browser_ready"] == 0
+        assert diagnostic["observed_in_chat"]["attempt"] == "unknown"
         checked = state("--profile", "it", "check-action", "contact", "--url", CONTACT["url"],
                         "--reservation-id", reservation["reservation_id"], "--account-url", ACCOUNT,
                         "--expect-mode", "approval")
@@ -129,6 +149,8 @@ def main():
         medical = state("--profile", "medical", "status")
         assert medical["posts"] == {} and medical["contacts"] == {}
         assert medical["execution_mode"] == "approval"
+        assert state("--profile", "medical", "diagnose")["queue"]["total"] == 0
+        assert state("--profile", "it", "diagnose")["journal"]["sent_with_date"] == 1
         it = state("--profile", "it", "status")
         assert it["confirmed_publications_today"] == 1 and it["confirmed_invitations_today"] == 1
 
@@ -142,6 +164,7 @@ def main():
             assert archive.testzip() is None
             assert "SKILL.md" in archive.namelist() and "scripts/state.py" in archive.namelist()
             assert "scripts/updates.py" in archive.namelist() and "references/updates.md" in archive.namelist()
+            assert "references/diagnostics.md" in archive.namelist()
             assert not any("linkedin-agent-data" in path for path in archive.namelist())
             assert "local-installation.json" not in archive.namelist()
         with ZipFile(project / "linkedin-agent-gemini-starter.zip") as archive:

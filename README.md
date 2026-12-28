@@ -1,8 +1,8 @@
-# LinkedIn Agent 1.1.0
+# LinkedIn Agent 1.2.0
 
 [English](README.en.md)
 
-Универсальный персональный ассистент для профессионального LinkedIn. Один Agent Skill работает с Codex, Claude Code, Gemini и Google Antigravity. Версия 1.1 предназначена для тестирования.
+Универсальный персональный ассистент для профессионального LinkedIn. Один Agent Skill работает с Codex, Claude Code, Gemini и Google Antigravity. Версия 1.2 предназначена для тестирования.
 
 ## Возможности
 
@@ -23,13 +23,13 @@ LinkedIn запрещает неавторизованные системы ав
 
 ИИ скачает проект, проверит зависимости, запустит установщик, зарегистрирует Skill и создаст локальную память. После установки он может сразу начать работу по абсолютному пути. При необходимости подтвердите доступ к системе или перезапустите клиент.
 
-Для Gemini Desktop без локального запуска команд используйте [готовый стартовый архив](https://github.com/devbondry/linkedin-agent/releases/download/v1.1.0/linkedin-agent-gemini-starter.zip). Распакуйте его, импортируйте папку `linkedin-agent` через Skills → Create → Upload и подключите соседнюю папку `linkedin-agent-data` к задаче. Если ваш ИИ умеет управлять файлами и интерфейсом импорта, попросите его выполнить эти шаги. Терминал не нужен.
+Для Gemini Desktop без локального запуска команд используйте [готовый стартовый архив](https://github.com/devbondry/linkedin-agent/releases/download/v1.2.0/linkedin-agent-gemini-starter.zip). Распакуйте его, импортируйте папку `linkedin-agent` через Skills → Create → Upload и подключите соседнюю папку `linkedin-agent-data` к задаче. Если ваш ИИ умеет управлять файлами и интерфейсом импорта, попросите его выполнить эти шаги. Терминал не нужен.
 
 Подробная инструкция для устанавливающего ИИ находится в [INSTALL.md](INSTALL.md).
 
 ## Ручная установка
 
-**Требования:** Python 3.11+, один поддерживаемый AI-клиент и, для браузерных действий, доступный Chrome. Для Playwright MCP дополнительно нужны Node.js 20+ и официальное расширение Playwright. Основная установка проверена на macOS. Linux поддерживается скриптами, Windows в версии 1.1 экспериментален (используйте `py -3` вместо `python3`, при необходимости установите `tzdata` командой `py -3 -m pip install tzdata`).
+**Требования:** Python 3.11+, один поддерживаемый AI-клиент и, для браузерных действий, доступный Chrome. Для Playwright MCP дополнительно нужны Node.js 20+ и официальное расширение Playwright. Основная установка проверена на macOS. Linux поддерживается скриптами, Windows в версии 1.2 экспериментален (используйте `py -3` вместо `python3`, при необходимости установите `tzdata` командой `py -3 -m pip install tzdata`).
 
 Проверьте `python3 --version`. На macOS системный Python может быть старее 3.11. Установите актуальный Python и при необходимости используйте `python3.11` или `python3.12` вместо `python3` во всех командах.
 
@@ -85,6 +85,14 @@ python3 linkedin-agent/scripts/setup.py --playwright --chrome-profile "Profile 1
 
 [Microsoft Playwright MCP](https://github.com/microsoft/playwright-mcp) · [Документация расширения](https://github.com/microsoft/playwright/blob/main/packages/extension/README.md).
 
+## Диагностика приглашений
+
+Если отправка остановилась, напишите в том же чате:
+
+> Проведи диагностику приглашений в LinkedIn Agent. Проверь подключение и объясни, почему приглашения не отправились. Покажи обезличенный отчёт.
+
+Агент проверит доступные инструменты, локальную очередь, настройки API и историю задачи. Отчёт покажет, была ли попытка отправки, какой ответ получен и что осталось неизвестным. Диагностика работает в обоих режимах без отправки и изменения журнала. [Подробная инструкция](linkedin-agent/references/diagnostics.md)
+
 ## Профили и режимы
 
 Команды агенту на естественном языке:
@@ -117,7 +125,7 @@ python3 linkedin-agent/scripts/state.py --profile personal report --save
 
 Перед новой задачей агент проверяет [релизы GitHub](https://github.com/devbondry/linkedin-agent/releases), включая тестовые. Если есть обновление, он покажет версии и предложит установить его либо продолжить с текущей. При отказе или отсутствии сети работа продолжается. Чтобы выключить проверку, напишите «Отключи проверку обновлений». Чтобы включить её обратно, напишите «Включи проверку обновлений». Настройка общая для всех профилей этой установки.
 
-**Для пользователей 1.0.x** отправьте своему ИИ сообщение «Обнови мой LinkedIn Agent до версии 1.1.0 по инструкции https://github.com/devbondry/linkedin-agent/blob/main/INSTALL.md. Сохрани мои профили, историю и настройки». После этого проверка будет запускаться перед задачами. В Gemini Desktop обновите навык из [архива Skill](https://github.com/devbondry/linkedin-agent/releases/download/v1.1.0/linkedin-agent-gemini.zip) и подключите прежнюю память.
+**Для пользователей 1.0.x** отправьте своему ИИ сообщение «Обнови мой LinkedIn Agent до версии 1.2.0 по инструкции https://github.com/devbondry/linkedin-agent/blob/main/INSTALL.md. Сохрани мои профили, историю и настройки». После этого проверка будет запускаться перед задачами. В Gemini Desktop обновите навык из [архива Skill](https://github.com/devbondry/linkedin-agent/releases/download/v1.2.0/linkedin-agent-gemini.zip) и подключите прежнюю память.
 
 [История версий](CHANGELOG.md) · [Настройки обновления](linkedin-agent/references/updates.md)
 
